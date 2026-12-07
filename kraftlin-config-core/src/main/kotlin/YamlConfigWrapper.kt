@@ -640,7 +640,7 @@ private class YamlConfigWrapper(
         val flowStyle = if (original != null && !blockNeeded) original.flowStyle else FlowStyle.BLOCK
         return MappingNode(Tag.MAP, tuples, flowStyle).also {
             it.blockComments = original?.blockComments
-            if (flowStyle == original?.flowStyle) it.inLineComments = original.inLineComments // otherwise moved to the key
+            if (original != null && flowStyle == original.flowStyle) it.inLineComments = original.inLineComments // otherwise moved to the key
             it.endComments = original?.endComments
         }
     }

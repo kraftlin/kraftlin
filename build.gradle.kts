@@ -2,6 +2,7 @@ import com.vanniktech.maven.publish.MavenPublishBaseExtension
 import org.jetbrains.dokka.gradle.DokkaExtension
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
+import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 
 plugins {
     alias(libs.plugins.kotlin.jvm) apply false
@@ -59,8 +60,13 @@ subprojects {
         extensions.configure<KotlinJvmProjectExtension> {
             explicitApi()
             jvmToolchain(21)
+            // Oldest Kotlin a consumer needs, independent of the compiler that builds kraftlin.
+            // Raised deliberately, when a release needs a newer language feature or stdlib API.
+            coreLibrariesVersion = "2.4.0"
             compilerOptions {
                 jvmTarget.set(JvmTarget.JVM_21)
+                apiVersion.set(KotlinVersion.KOTLIN_2_4)
+                languageVersion.set(KotlinVersion.KOTLIN_2_4)
             }
         }
 
@@ -79,7 +85,7 @@ subprojects {
         publishToMavenCentral()
         signAllPublications()
 
-        coordinates(project.group.toString(), project.name.toString(), project.version.toString())
+        coordinates(project.group.toString(), project.name, project.version.toString())
 
         pom {
             name.set(project.name)
