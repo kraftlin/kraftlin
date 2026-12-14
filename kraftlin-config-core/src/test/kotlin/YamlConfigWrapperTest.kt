@@ -8,6 +8,9 @@ import org.junit.jupiter.api.io.TempDir
 import org.snakeyaml.engine.v2.exceptions.YamlEngineException
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.FileTime
+import java.nio.file.attribute.PosixFilePermissions
+import java.time.Instant
 import java.util.logging.Handler
 import java.util.logging.Level
 import java.util.logging.LogRecord
@@ -457,6 +460,84 @@ internal class YamlConfigWrapperTest {
         }
         config.saveDefaults()
         assertTrue(Files.exists(file))
+    }
+
+    @Test
+    fun `saveDefaults creates a missing file without settings`() {
+        val file = dir.resolve("config.yml")
+        val config = object : AbstractConfig(wrapConfig(file)) {}
+        config.saveDefaults()
+        assertTrue(Files.exists(file))
+    }
+
+    @Test
+    fun `saveDefaults leaves a complete file untouched`() {
+        val file = dir.resolve("config.yml")
+        // Nested keys indented by four spaces, which a save normalizes to two
+        val yaml = "# Interval\ninterval: 5\nsection:\n    # Name\n    name: custom\n"
+        Files.writeString(file, yaml)
+        val modified = FileTime.from(Instant.parse("2020-01-01T00:00:00Z"))
+        Files.setLastModifiedTime(file, modified)
+        val config = object : AbstractConfig(wrapConfig(file)) {
+            val interval by config("interval", 1, "Interval")
+            val name by config("section.name", "default", "Name")
+        }
+
+        config.saveDefaults()
+
+        assertEquals(yaml, Files.readString(file))
+        assertEquals(modified, Files.getLastModifiedTime(file))
+        assertEquals(5, config.interval)
+        assertEquals("custom", config.name)
+    }
+
+    @Test
+    fun `saveDefaults reads a complete read-only file`() {
+        val file = readOnlyFile("# Interval\ninterval: 5\n")
+        val config = object : AbstractConfig(wrapConfig(file)) {
+            val interval by config("interval", 1, "Interval")
+        }
+
+        config.saveDefaults()
+
+        assertEquals(5, config.interval)
+    }
+
+    @Test
+    fun `saveDefaults fails on a read-only file with a missing setting`() {
+        val file = readOnlyFile("# Interval\ninterval: 5\n")
+        val config = object : AbstractConfig(wrapConfig(file)) {
+            val interval by config("interval", 1, "Interval")
+            val name by config("name", "default")
+        }
+
+        val exception = assertFailsWith<ConfigException> { config.saveDefaults() }
+        assertTrue(exception.message!!.contains("Could not save"))
+    }
+
+    @Test
+    fun `saveDefaults fails on a read-only file with a missing comment`() {
+        val file = readOnlyFile("interval: 5\n")
+        val config = object : AbstractConfig(wrapConfig(file)) {
+            val interval by config("interval", 1, "Interval")
+        }
+
+        val exception = assertFailsWith<ConfigException> { config.saveDefaults() }
+        assertTrue(exception.message!!.contains("Could not save"))
+    }
+
+    @Test
+    fun `saveDefaults writes values set since load`() {
+        val file = dir.resolve("config.yml")
+        Files.writeString(file, "interval: 5\n")
+        val config = object : AbstractConfig(wrapConfig(file)) {
+            var interval by config("interval", 1)
+        }
+
+        config.interval = 7
+        config.saveDefaults()
+
+        assertEquals("interval: 7\n", Files.readString(file))
     }
 
     // ========================= Comments =========================
@@ -1117,6 +1198,14 @@ internal class YamlConfigWrapperTest {
     }
 
     // ========================= Helpers =========================
+
+    private fun readOnlyFile(yaml: String): Path {
+        val file = dir.resolve("read-only.yml")
+        Files.writeString(file, yaml)
+        Files.setPosixFilePermissions(file, PosixFilePermissions.fromString("r--r--r--"))
+        assumeFalse(Files.isWritable(file), "File is still writable, e.g. when running as root")
+        return file
+    }
 
     private fun wrapperWith(yaml: String): AbstractConfig.ConfigWrapper {
         val file = dir.resolve("config-${System.nanoTime()}.yml")

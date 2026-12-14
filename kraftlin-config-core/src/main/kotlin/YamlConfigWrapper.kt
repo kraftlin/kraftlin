@@ -581,6 +581,8 @@ private class YamlConfigWrapper(
                 )
             }
         }
+        // Nothing to write: leave the file as it is, so that a read-only file does not fail
+        if (writtenPaths.isEmpty() && newComments.isEmpty() && Files.exists(configPath)) return
         try {
             configPath.parent?.let { Files.createDirectories(it) }
         } catch (e: IOException) {

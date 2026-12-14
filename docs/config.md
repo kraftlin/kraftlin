@@ -73,6 +73,10 @@ config.message = "New value"
 config.save()  // Write back to disk
 ```
 
+`saveDefaults()` writes the file only if there is something to write: the file or a setting is missing, a path without
+comments gets its comments, or values were changed in code since the last load. A file that already has every setting
+and comment is left untouched, not even reformatted, so a read-only config file works as long as nothing is missing.
+
 ## Supported Types
 
 ### Primitives
@@ -95,8 +99,8 @@ default. Warnings go to the logger passed to `wrapConfig`/`wrapPluginConfig` (de
 `logger` to use your plugin's).
 
 Loading is different: creating the config, `reloadConfig()`, `saveDefaults()` and `save()` throw `ConfigException` if
-the file is not valid YAML or UTF-8, contains an alias that includes itself, or cannot be read or written. After a
-failed reload the previous values stay active.
+the file is not valid YAML or UTF-8, contains an alias that includes itself, or cannot be read or written (for
+`saveDefaults()`, only if it has something to write). After a failed reload the previous values stay active.
 
 Values read as strings are returned exactly as typed: `version: 1.10` reads as `"1.10"` and `code: 007` as `"007"`.
 

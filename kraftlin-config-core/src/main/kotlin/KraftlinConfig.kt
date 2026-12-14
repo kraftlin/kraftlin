@@ -35,14 +35,17 @@ public abstract class AbstractConfig protected constructor(protected val configW
     }
 
     /**
-     * Writes all provided default values to the underlying config store and reloads the updated config values.
+     * Writes all provided default values and missing comments to the underlying config store and reloads the updated
+     * config values. Writes only if something is missing, so a complete config file is left untouched, even read-only.
      */
     public fun saveDefaults() {
         configWrapper.saveDefaults()
         configWrapper.reloadConfig()
-        delegates.forEach { it.applyComments() }
-        configWrapper.save()
-        configWrapper.reloadConfig()
+        // count, not any: every delegate applies its comments
+        if (delegates.count { it.applyComments() } > 0) {
+            configWrapper.save()
+            configWrapper.reloadConfig()
+        }
     }
 
     /**
@@ -506,10 +509,11 @@ public abstract class AbstractConfig protected constructor(protected val configW
         private var cache: T? = null
         private var loaded: Boolean = false
 
-        internal fun applyComments() {
-            if (comments.isNotEmpty() && configWrapper.getComments(path).isEmpty()) {
-                configWrapper.setComments(path, comments)
-            }
+        /** Sets the comments of this entry if it has none. Returns whether they were set. */
+        internal fun applyComments(): Boolean {
+            if (comments.isEmpty() || configWrapper.getComments(path).isNotEmpty()) return false
+            configWrapper.setComments(path, comments)
+            return true
         }
 
         public operator fun getValue(thisRef: Any?, property: KProperty<*>): T {
@@ -683,8 +687,11 @@ public abstract class AbstractConfig protected constructor(protected val configW
          * Stores the default values provided by [addDefault] for any path that has no user provided value.
          * If the underlying config representation does not exist, it is created and initiated with the default values.
          * A list or map key that is present without a value is written as an empty list or map instead of the default.
+         * It is written only if it does not exist, a default was added or values or comments were set since the last
+         * load; otherwise it is left untouched.
          *
-         * @throws ConfigException if the configuration file or its parent directories cannot be created or written.
+         * @throws ConfigException if the configuration file needs writing and it or its parent directories cannot be
+         *     created or written.
          */
         public fun saveDefaults()
 
