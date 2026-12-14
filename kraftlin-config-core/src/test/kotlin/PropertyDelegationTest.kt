@@ -489,6 +489,40 @@ internal class KConfigTest {
         verify { configWrapper.set("value", mapOf("1" to "abc", "2" to "D", "3" to "e")) }
     }
 
+    @Test
+    fun `saveDefaults does not save if no comments are missing`() {
+        val configWrapper = mockWrapper {
+            every { getComments("commented") } returns listOf("Existing")
+        }
+
+        val config = object : AbstractConfig(configWrapper) {
+            val commented: Int by config("commented", 1, "New")
+            val plain: Int by config("plain", 2)
+        }
+        config.saveDefaults()
+
+        verify(exactly = 1) { configWrapper.saveDefaults() }
+        verify(exactly = 0) { configWrapper.setComments(any(), any()) }
+        verify(exactly = 0) { configWrapper.save() }
+    }
+
+    @Test
+    fun `saveDefaults saves missing comments`() {
+        val configWrapper = mockWrapper {
+            every { getComments(any()) } returns emptyList()
+        }
+
+        val config = object : AbstractConfig(configWrapper) {
+            val first: Int by config("first", 1, "First")
+            val second: Int by config("second", 2, "Second")
+        }
+        config.saveDefaults()
+
+        verify { configWrapper.setComments("first", listOf("First")) }
+        verify { configWrapper.setComments("second", listOf("Second")) }
+        verify(exactly = 1) { configWrapper.save() }
+    }
+
     enum class TestEnum {
         FOO,
         FOO_BAR
